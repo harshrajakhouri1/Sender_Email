@@ -108,9 +108,9 @@
                 return;
             }
             
-            // Log the API URL to the console for debugging
-            const apiUrl = 'http://127.0.0.1:5000/send-email';
-            console.log(`Attempting to send data to API at: ${apiUrl}`);
+            // Use relative URL so it works when served from the same origin
+            const apiUrl = '/send-email';
+            console.log(`Attempting to send data to API at: ${window.location.origin + apiUrl}`);
 
             // Create a JSON object to send to the backend.
             const data = {

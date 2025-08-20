@@ -5,6 +5,10 @@ import time
 import re
 import uuid
 import random
+import os
+
+from flask import Flask, request, jsonify, send_file
+from flask_cors import CORS
 
 # --- FUNCTIONS ---
 
@@ -46,46 +50,43 @@ def send_individual_email(sender_email, sender_password, subject, body, recipien
     except Exception as e:
         print(f"An error occurred while sending to {recipient}: {e}")
 
-# --- MAIN EXECUTION ---
+# --- FLASK BACKEND SERVER ---
+
+app = Flask(__name__)
+CORS(app)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+INDEX_PATH = os.path.join(BASE_DIR, "index.HTML")
+
+
+@app.route("/", methods=["GET"])
+def serve_index():
+    """Serve the frontend UI."""
+    return send_file(INDEX_PATH)
+
+
+@app.route("/send-email", methods=["POST"])
+def send_email_api():
+    """HTTP endpoint to send emails to a list of recipients."""
+    data = request.get_json(silent=True) or {}
+
+    sender_email = (data.get("senderEmail") or "").replace('\xa0', ' ').strip()
+    sender_password = (data.get("appPassword") or "").replace('\xa0', ' ').strip()
+    recipients = data.get("recipients") or []
+    subject = (data.get("subject") or "").replace('\xa0', ' ').strip()
+    body = (data.get("body") or "").replace('\xa0', ' ').strip()
+
+    # Basic validation
+    if not sender_email or not sender_password or not subject or not body or not isinstance(recipients, list) or len(recipients) == 0:
+        return jsonify({"message": "Missing or invalid fields. Ensure senderEmail, appPassword, subject, body, and a non-empty recipients array are provided."}), 400
+
+    # Send emails sequentially (no artificial delay to keep API responsive)
+    for recipient in recipients:
+        send_individual_email(sender_email, sender_password, subject, body, recipient)
+
+    return jsonify({"message": f"Successfully initiated sending to {len(recipients)} recipient(s)."}), 200
+
 
 if __name__ == "__main__":
-    print("--- Welcome to the Email Sender Demo ---")
-    
-    # Get the sender's email and app password from the user.
-    SENDER_EMAIL = input("Please enter your sender email address: ").replace('\xa0', ' ').strip()
-    SENDER_PASSWORD = input("Please enter your app-specific password: ").replace('\xa0', ' ').strip()
-    
-    # Get the recipient email addresses from the user.
-    recipient_string = input("Please enter recipient emails (separated by spaces or commas): ")
-    
-    # A more robust way to find emails is to use a regular expression.
-    all_recipients = re.findall(r'\S+@\S+', recipient_string)
-    
-    if not all_recipients:
-        print("No valid recipients found. Exiting.")
-        exit()
-
-    # Get the email subject and body from the user.
-    email_subject = input("Please enter the email subject: ").replace('\xa0', ' ')
-    
-    print("\nPlease enter the email body. Press Ctrl+D (or Ctrl+Z on Windows) followed by Enter when you are done:")
-    email_body_lines = []
-    while True:
-        try:
-            line = input().replace('\xa0', ' ')
-            email_body_lines.append(line)
-        except EOFError:
-            break
-    email_body = "\n".join(email_body_lines)
-
-    # Loop through each recipient and send an individual email.
-    for i, recipient in enumerate(all_recipients):
-        send_individual_email(SENDER_EMAIL, SENDER_PASSWORD, email_subject, email_body, recipient)
-        
-        # Pause for a random amount of time between sends to appear more human-like.
-        if i < len(all_recipients) - 1:
-            wait_time = random.randint(10, 20)
-            print(f"Waiting for {wait_time} seconds before sending the next email...")
-            time.sleep(wait_time)
-
-    print("All emails have been sent individually.")
+    # Run the Flask development server
+    app.run(host="127.0.0.1", port=5000, debug=False)
