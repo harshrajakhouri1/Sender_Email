@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Sender</title>
+    <!-- Use Tailwind CSS for easy styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <!-- Main Container -->
+    <div class="w-full max-w-2xl bg-white shadow-xl rounded-xl p-8 space-y-8">
+        <div class="text-center">
+            <h1 class="text-3xl font-bold text-gray-900">Email Sender</h1>
+            <p class="mt-2 text-sm text-gray-500">
+                A simple tool to send individual emails from a single source.
+            </p>
+        </div>
+
+        <!-- Input Form -->
+        <form id="email-form" class="space-y-6">
+            <!-- Sender Email Input -->
+            <div>
+                <label for="sender-email" class="block text-sm font-medium text-gray-700">Sender Email Address</label>
+                <input type="email" id="sender-email" name="sender-email" required
+                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+            </div>
+
+            <!-- App Password Input -->
+            <div>
+                <label for="app-password" class="block text-sm font-medium text-gray-700">App-Specific Password</label>
+                <input type="password" id="app-password" name="app-password" required
+                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+            </div>
+
+            <!-- Recipient Emails Input -->
+            <div>
+                <label for="recipients" class="block text-sm font-medium text-gray-700">Recipient Emails</label>
+                <textarea id="recipients" name="recipients" rows="3" required
+                          class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                          placeholder="Enter recipient emails, separated by commas or new lines."></textarea>
+            </div>
+
+            <!-- Subject Input -->
+            <div>
+                <label for="subject" class="block text-sm font-medium text-gray-700">Email Subject</label>
+                <input type="text" id="subject" name="subject" required
+                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+            </div>
+
+            <!-- Body Input -->
+            <div>
+                <label for="body" class="block text-sm font-medium text-gray-700">Email Body</label>
+                <textarea id="body" name="body" rows="6" required
+                          class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                          placeholder="Enter the message body here."></textarea>
+            </div>
+
+            <!-- Submit Button -->
+            <div>
+                <button type="submit" id="send-button"
+                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                    Send Emails
+                </button>
+            </div>
+        </form>
+
+        <!-- Status Message Box -->
+        <div id="status-message" class="text-center p-3 rounded-md hidden"></div>
+    </div>
+
+    <script>
+        // Get references to DOM elements
+        const form = document.getElementById('email-form');
+        const sendButton = document.getElementById('send-button');
+        const statusMessage = document.getElementById('status-message');
+
+        // Listen for form submission
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault(); // Prevent the default form submission
+
+            // Disable the button and show a loading message
+            sendButton.disabled = true;
+            sendButton.textContent = 'Sending...';
+            updateStatus('Preparing to send emails. Please wait...', 'info');
+
+            // Get values from the form inputs
+            const senderEmail = document.getElementById('sender-email').value.trim();
+            const appPassword = document.getElementById('app-password').value.trim();
+            const recipientsInput = document.getElementById('recipients').value;
+            const subject = document.getElementById('subject').value.trim();
+            const body = document.getElementById('body').value.trim();
+
+            // A simple regex to find all email addresses in the input string
+            const recipients = recipientsInput.match(/\S+@\S+/g) || [];
+
+            if (recipients.length === 0) {
+                updateStatus('Error: No valid recipients found.', 'error');
+                sendButton.disabled = false;
+                sendButton.textContent = 'Send Emails';
+                return;
+            }
+            
+            // Log the API URL to the console for debugging
+            const apiUrl = 'http://127.0.0.1:5000/send-email';
+            console.log(`Attempting to send data to API at: ${apiUrl}`);
+
+            // Create a JSON object to send to the backend.
+            const data = {
+                senderEmail: senderEmail,
+                appPassword: appPassword,
+                recipients: recipients,
+                subject: subject,
+                body: body
+            };
+
+            // Use fetch to send the data to the backend API.
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data),
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    updateStatus(result.message, 'success');
+                } else {
+                    updateStatus(result.message, 'error');
+                }
+            } catch (error) {
+                // This handles network errors, like the backend server not running.
+                updateStatus('Network error: Could not connect to the backend server. Please make sure the backend is running.', 'error');
+                console.error('Fetch error:', error);
+            } finally {
+                sendButton.disabled = false;
+                sendButton.textContent = 'Send Emails';
+            }
+        });
+
+        function updateStatus(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden', 'bg-yellow-100', 'bg-red-100', 'bg-green-100', 'text-yellow-700', 'text-red-700', 'text-green-700');
+            
+            if (type === 'success') {
+                statusMessage.classList.add('bg-green-100', 'text-green-700');
+            } else if (type === 'error') {
+                statusMessage.classList.add('bg-red-100', 'text-red-700');
+            } else { // 'info' or loading
+                statusMessage.classList.add('bg-yellow-100', 'text-yellow-700');
+            }
+            statusMessage.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
